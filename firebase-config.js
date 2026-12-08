@@ -1,7 +1,6 @@
-// Firebaseの設定値をここに貼り付けてください(手順は SETUP-firebase.md を参照)
 window.FIREBASE_CONFIG = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyBXpPYuWTvfAUIdnlNqMkPYitXWtz4NYJ0",
+  authDomain: "rakusei76mockstore-c3c5a.firebaseapp.com",
+  projectId: "rakusei76mockstore-c3c5a",
+  appId: "1:250693323678:web:894ad7061793044da2248f"
 };
