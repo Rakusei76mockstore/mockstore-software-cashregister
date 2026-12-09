@@ -12,6 +12,7 @@
 main{max-width:1000px;margin:0 auto;padding:16px}h1{font-size:22px;margin:0 0 12px}
 button,input{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:12px 16px}
 button{cursor:pointer;font-weight:700}.pri{background:var(--accent);color:#fff;border:0}
+.danger{background:#c92a2a;color:#fff;border:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .tot{display:flex;gap:12px;flex-wrap:wrap}.tot div{flex:1;min-width:140px}.tot b{display:block;font-size:30px}
 .muted{color:var(--sub);font-size:14px}table{width:100%;border-collapse:collapse}td,th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
@@ -34,7 +35,12 @@ textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(
   <div id="msg" class="muted"></div>
 </div>
 <div id="app" class="hide">
-  <div class="row"><button id="xl" class="pri">Excelで保存</button><button id="out">ログアウト</button><span id="upd" class="muted" style="align-self:center"></span></div>
+  <div class="row">
+    <button id="xl" class="pri">Excelで保存</button>
+    <button id="resetAll" class="danger">全店舗の記録を初期化</button>
+    <button id="out">ログアウト</button>
+    <span id="upd" class="muted" style="align-self:center"></span>
+  </div>
   <div class="card tot"><div><span class="muted">全店舗の売上</span><b id="tAmt">¥0</b></div><div><span class="muted">会計件数</span><b id="tCnt">0</b></div><div><span class="muted">店舗数</span><b id="tShop">0</b></div></div>
   <div class="card"><b>店舗アカウントの発行</b>
     <div class="muted">店舗名を1行に1つ入力すると、IDとパスワードを自動で作ってアカウントを登録します。発行したパスワードは、この画面とExcelでだけ確認できます。</div>
@@ -87,6 +93,44 @@ $("go").onclick=function(){
   auth.signInWithEmailAndPassword(id+DOM,$("pw").value).catch(function(){$("msg").textContent="IDまたはパスワードが違います";});
 };
 $("out").onclick=function(){auth.signOut();};
+
+// 全店舗の記録初期化処理
+$("resetAll").onclick=async function(){
+  var ans=prompt("【警告】全店舗のクラウド上の売上記録と一覧データを完全に消去します。\nこの操作は取り消せません。\n\n実行する場合は「リセット」と入力してください：");
+  if(ans!=="リセット")return;
+  var btn=$("resetAll");
+  btn.disabled=true;
+  $("upd").textContent="初期化中…";
+  try{
+    var storeSnap=await db.collection("stores").get();
+    for(var i=0;i<storeSnap.docs.length;i++){
+      var sDoc=storeSnap.docs[i];
+      var salesSnap=await sDoc.ref.collection("sales").get();
+      // サブコレクション sales を400件ずつバッチ削除
+      for(var j=0;j<salesSnap.docs.length;j+=400){
+        var b=db.batch();
+        salesSnap.docs.slice(j,j+400).forEach(function(d){b.delete(d.ref);});
+        await b.commit();
+      }
+      // 店舗ドキュメント自体を削除
+      await sDoc.ref.delete();
+    }
+    // ブラウザ内の発行済みアカウント履歴もリセット
+    issued=[];
+    try{localStorage.removeItem(IK);}catch(e){}
+    drawI();
+    imsg("");
+    alert("全店舗の記録を初期化しました。\n（※各店舗のiPad側でテスト入力していた場合は、iPad側でもログアウトまたはブラウザ履歴の消去を行ってください）");
+    $("upd").textContent="初期化完了 "+new Date().toLocaleTimeString("ja-JP");
+  }catch(e){
+    console.error(e);
+    alert("初期化に失敗しました。firestore.rules に delete 権限が設定されているか確認してください。\nエラー: "+(e.message||e));
+    $("upd").textContent="初期化エラー";
+  }finally{
+    btn.disabled=false;
+  }
+};
+
 auth.onAuthStateChanged(function(u){
   if(unsub){unsub();unsub=null;}
   if(!u){$("login").classList.remove("hide");$("app").classList.add("hide");return;}

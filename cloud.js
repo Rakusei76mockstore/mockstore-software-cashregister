@@ -71,6 +71,43 @@ function authErr(e){
   var c=(e&&e.code)||"",m={"auth/email-already-in-use":"そのIDはすでに使われています","auth/wrong-password":"IDまたはパスワードが違います","auth/invalid-credential":"IDまたはパスワードが違います","auth/user-not-found":"IDまたはパスワードが違います","auth/network-request-failed":"通信できません。電波を確認してください","auth/operation-not-allowed":"メール/パスワードのログインが有効になっていません","auth/unauthorized-domain":"このサイトのドメインがFirebaseで許可されていません"};
   setMsg(m[c]||("エラー: "+c));
 }
+async function deleteAccount(){
+  if(!navigator.onLine){setMsg("オフライン中はアカウントを削除できません");return;}
+  var pw=prompt("【警告】店舗アカウント「"+uid2+"」とクラウド上の売上データを完全に削除します。\nこの操作は取り消せません。\n\n削除を実行するにはパスワードを入力してください：");
+  if(!pw)return;
+  var btn=$("cDel");
+  if(btn)btn.disabled=true;
+  setMsg("削除処理中…");
+  clearTimeout(t1);clearTimeout(t2);
+  try{
+    var credential=firebase.auth.EmailAuthProvider.credential(user.email,pw);
+    await user.reauthenticateWithCredential(credential);
+    ready=false;
+    var salesSnap=await ref().collection("sales").get();
+    for(var i=0;i<salesSnap.docs.length;i+=400){
+      var b=db.batch();
+      salesSnap.docs.slice(i,i+400).forEach(function(d){b.delete(d.ref);});
+      await b.commit();
+    }
+    await ref().delete();
+    await user.delete();
+    MGT.replace({});
+    msg="";
+    alert("アカウントとクラウドのデータを削除しました。");
+  }catch(e){
+    console.error(e);
+    ready=true;
+    if(btn)btn.disabled=false;
+    var c=(e&&e.code)||"";
+    if(c==="auth/wrong-password"||c==="auth/invalid-credential"){
+      setMsg("パスワードが違います");
+    }else if(c==="permission-denied"){
+      setMsg("削除が許可されていません(firestore.rulesを確認してください)");
+    }else{
+      setMsg("削除に失敗しました: "+(c||e.message));
+    }
+  }
+}
 function draw(){
   if(!box||!document.body.contains(box)){box=$("cloudBox");}
   if(!box)return;
@@ -85,6 +122,7 @@ function draw(){
   }else{
     box.innerHTML='<div style="font-size:18px;font-weight:700">ログイン中: '+uid2+'</div><div class="muted">会計のたびに自動で保存されます。同じアカウントを複数の端末で同時に使わないでください。</div>'+
     '<div class="row"><button class="sub" id="cSync" style="flex:1">今すぐ同期</button><button class="sub" id="cOut" style="flex:1">ログアウト</button></div>'+
+    '<div class="row"><button class="sub" id="cDel" style="flex:1;color:#c92a2a;border-color:#c92a2a">アカウントを削除</button></div>'+
     '<div id="cMsg" class="muted">'+(msg||"")+'</div>';
     $("cSync").onclick=function(){flush();writeSummary();};
     $("cOut").onclick=function(){
@@ -92,6 +130,7 @@ function draw(){
       st("☁ 送信確認中…");
       db.waitForPendingWrites().then(function(){return auth.signOut();}).then(function(){MGT.replace({});msg="";});
     };
+    $("cDel").onclick=deleteAccount;
   }
 }
 window.MGTcloud={push:function(){if(!user||!ready)return;clearTimeout(t1);t1=setTimeout(flush,800);},render:function(el){box=el;draw();}};
