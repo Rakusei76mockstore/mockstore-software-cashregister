@@ -97,7 +97,7 @@ textarea{font:inherit;font-size:13px;color:inherit;background:var(--bg);border:1
 <script>
 (function(){
 var KEY="mogiten-register-v1";
-var S={shop:"模擬店レジ",unit:"円",items:[{id:1,name:"たこ焼き",price:400,tops:[{id:11,name:"ソース多め",price:0},{id:12,name:"マヨネーズ",price:50}]},{id:2,name:"ドリンク",price:200,tops:[]}],sales:[],nid:100};
+var S={shop:"模擬店レジ",unit:"円",items:[],sales:[],nid:100};
 try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.items)S=o;}}catch(e){}
 S.unit="円";S.nid=S.nid||100;S.items.forEach(function(i){i.tops=i.tops||[];});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}if(window.MGTcloud)window.MGTcloud.push();}
